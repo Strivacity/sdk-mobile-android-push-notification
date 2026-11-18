@@ -204,19 +204,21 @@ internal class PushNotificationClient(
         val REJECTION_STATUSES = setOf(400, 401, 404)
         val JWT_CONTENT_TYPE = ContentType("application", "jwt")
     }
+
+    private fun HttpClientConfig<*>.configure() {
+        install(ContentNegotiation) {
+            json(Json { ignoreUnknownKeys = true })
+        }
+        install(HttpTimeout) {
+            requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS
+            connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
+            socketTimeoutMillis = SOCKET_TIMEOUT_MILLIS
+        }
+        expectSuccess = false
+    }
+
 }
 
-private fun HttpClientConfig<*>.configure() {
-    install(ContentNegotiation) {
-        json(Json { ignoreUnknownKeys = true })
-    }
-    install(HttpTimeout) {
-        requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS
-        connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
-        socketTimeoutMillis = SOCKET_TIMEOUT_MILLIS
-    }
-    expectSuccess = false
-}
 
 private const val REQUEST_TIMEOUT_MILLIS = 30_000L
 private const val CONNECT_TIMEOUT_MILLIS = 15_000L
