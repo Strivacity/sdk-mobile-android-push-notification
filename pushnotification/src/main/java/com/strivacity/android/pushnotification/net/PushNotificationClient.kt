@@ -13,6 +13,7 @@ import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -43,6 +44,7 @@ import java.io.IOException
 internal class PushNotificationClient(
     engine: HttpClientEngine? = null,
     private val logging: Logging? = null,
+    private val networkConfiguration: NetworkConfiguration = NetworkConfiguration(),
 ) {
     private val client: HttpClient =
         if (engine == null) {
@@ -214,12 +216,46 @@ internal class PushNotificationClient(
             connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
             socketTimeoutMillis = SOCKET_TIMEOUT_MILLIS
         }
+        networkConfiguration.customRequestHeaderProvider?.let {
+            install(CustomRequestHeadersPlugin) {
+                this.headersProvider = it
+                // FIXME: logging
+//                this.logging = this@HttpService.logging
+            }
+        }
         expectSuccess = false
     }
-
 }
-
 
 private const val REQUEST_TIMEOUT_MILLIS = 30_000L
 private const val CONNECT_TIMEOUT_MILLIS = 15_000L
 private const val SOCKET_TIMEOUT_MILLIS = 30_000L
+
+private val CustomRequestHeadersPlugin =
+    createClientPlugin("SDKCustomHeadersPlugin", ::CustomRequestHeadersPluginConfig) {
+        val headersProvider = pluginConfig.headersProvider
+        onRequest { request, _ ->
+            val headers =
+                try {
+                    headersProvider.provide(request.url.buildString(), request.method.value, request.body)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                    throw NetworkException("The custom request header provider failed", failure)
+                }
+            headers.forEach { (name, value) ->
+                // The SDK's own headers win; only the user agent may be overridden.
+                val isUserAgent = name.equals(HttpHeaders.UserAgent, ignoreCase = true)
+                if (!isUserAgent && request.headers.contains(name)) {
+                    // FIXME: log the dropped header's name once logging lands (never its value).
+                } else {
+                    request.headers[name] = value
+                }
+            }
+        }
+    }
+
+internal class CustomRequestHeadersPluginConfig {
+    lateinit var headersProvider: CustomRequestHeaderProvider
+//    lateinit var logging: Logging
+}
