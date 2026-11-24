@@ -240,7 +240,9 @@ private val CustomRequestHeadersPlugin =
                     headersProvider.provide(request.url.buildString(), request.method.value, request.body)
                 } catch (cancellation: CancellationException) {
                     throw cancellation
-                } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                } catch (
+                    @Suppress("TooGenericExceptionCaught") failure: Exception,
+                ) {
                     throw NetworkException("The custom request header provider failed", failure)
                 }
             headers.forEach { (name, value) ->

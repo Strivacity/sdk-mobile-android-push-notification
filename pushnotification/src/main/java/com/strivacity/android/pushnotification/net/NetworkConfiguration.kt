@@ -8,21 +8,23 @@ package com.strivacity.android.pushnotification.net
  * with a [com.strivacity.android.pushnotification.model.NetworkException].
  */
 public fun interface CustomRequestHeaderProvider {
-  /**
-   * @param url The request URL as a string.
-   * @param method The HTTP method (e.g. `"GET"`, `"POST"`).
-   * @param requestBody The request body, or `null` if the request has no body.
-   */
-  public fun provide(
-      url: String,
-      method: String,
-      requestBody: Any?,
-  ): Map<CustomHeaderFieldName, String>
+    /**
+     * @param url The request URL as a string.
+     * @param method The HTTP method (e.g. `"GET"`, `"POST"`).
+     * @param requestBody The request body, or `null` if the request has no body.
+     */
+    public fun provide(
+        url: String,
+        method: String,
+        requestBody: Any?,
+    ): Map<CustomHeaderFieldName, String>
 }
 
 /** A header field name. */
 public typealias CustomHeaderFieldName = String
 
 public data class NetworkConfiguration
-@JvmOverloads
-constructor(val customRequestHeaderProvider: CustomRequestHeaderProvider? = null)
+    @JvmOverloads
+    constructor(
+        val customRequestHeaderProvider: CustomRequestHeaderProvider? = null,
+    )

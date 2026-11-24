@@ -14,6 +14,7 @@ import com.strivacity.android.pushnotification.model.ResolutionResult
 import com.strivacity.android.pushnotification.model.StorageException
 import com.strivacity.android.pushnotification.model.UnsupportedAlgorithmException
 import com.strivacity.android.pushnotification.net.EnrollRequest
+import com.strivacity.android.pushnotification.net.NetworkConfiguration
 import com.strivacity.android.pushnotification.net.Platforms
 import com.strivacity.android.pushnotification.net.PushNotificationClient
 import com.strivacity.android.pushnotification.net.toDomain
@@ -44,7 +45,8 @@ public class PushNotification internal constructor(
     public constructor(
         storage: PushNotificationStorage,
         logging: Logging? = null,
-    ) : this(storage, PushNotificationClient(logging = logging), logging)
+        networkConfiguration: NetworkConfiguration = NetworkConfiguration(),
+    ) : this(storage, PushNotificationClient(logging = logging, networkConfiguration = networkConfiguration), logging)
 
     override suspend fun enrollDevice(
         grant: EnrollmentGrant,
