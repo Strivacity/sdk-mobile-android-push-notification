@@ -3,6 +3,7 @@ package com.strivacity.android.pushnotification.support
 import com.strivacity.android.pushnotification.Logging
 import com.strivacity.android.pushnotification.PushNotification
 import com.strivacity.android.pushnotification.fakes.FakePushNotificationStorage
+import com.strivacity.android.pushnotification.net.NetworkConfiguration
 import com.strivacity.android.pushnotification.net.PushNotificationClient
 import com.strivacity.android.pushnotification.storage.PushNotificationStorage
 import io.ktor.client.engine.mock.MockEngine
@@ -23,8 +24,10 @@ import io.ktor.http.headersOf
  */
 internal fun createTestPushNotificationSdk(
     storage: PushNotificationStorage = FakePushNotificationStorage(),
+    networkConfiguration: NetworkConfiguration = NetworkConfiguration(),
     handleRequest: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
-): PushNotification = PushNotification(storage, PushNotificationClient(MockEngine(handleRequest)))
+): PushNotification =
+    PushNotification(storage, PushNotificationClient(MockEngine(handleRequest), networkConfiguration))
 
 /** As above, with the SDK and its client logging to [logging]. */
 internal fun createTestPushNotificationSdk(

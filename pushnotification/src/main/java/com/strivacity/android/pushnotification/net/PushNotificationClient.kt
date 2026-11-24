@@ -20,6 +20,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.utils.EmptyContent
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.appendPathSegments
@@ -237,7 +238,8 @@ private val CustomRequestHeadersPlugin =
         onRequest { request, _ ->
             val headers =
                 try {
-                    headersProvider.provide(request.url.buildString(), request.method.value, request.body)
+                    val body = request.body.takeUnless { it === EmptyContent }
+                    headersProvider.provide(request.url.buildString(), request.method.value, body)
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (

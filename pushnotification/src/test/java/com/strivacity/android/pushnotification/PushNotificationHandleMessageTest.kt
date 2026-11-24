@@ -254,7 +254,7 @@ class PushNotificationHandleMessageTest {
     ): PushNotification {
         val storage = FakePushNotificationStorage()
         storage.createEnrollment(issuer, accountId, userName = null, deviceName = null)
-        return createTestPushNotificationSdk(storage, handleRequest)
+        return createTestPushNotificationSdk(storage, handleRequest = handleRequest)
     }
 
     private fun sdkWithNoStoredKey(
