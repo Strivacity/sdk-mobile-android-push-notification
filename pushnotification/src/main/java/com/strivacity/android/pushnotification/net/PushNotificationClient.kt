@@ -220,8 +220,7 @@ internal class PushNotificationClient(
         networkConfiguration.customRequestHeaderProvider?.let {
             install(CustomRequestHeadersPlugin) {
                 this.headersProvider = it
-                // FIXME: logging
-//                this.logging = this@HttpService.logging
+                this.logging = this@PushNotificationClient.logging
             }
         }
         expectSuccess = false
@@ -251,7 +250,7 @@ private val CustomRequestHeadersPlugin =
                 // The SDK's own headers win; only the user agent may be overridden.
                 val isUserAgent = name.equals(HttpHeaders.UserAgent, ignoreCase = true)
                 if (!isUserAgent && request.headers.contains(name)) {
-                    // FIXME: log the dropped header's name once logging lands (never its value).
+                    this@createClientPlugin.pluginConfig.logging?.warn("Dropped header: $name")
                 } else {
                     request.headers[name] = value
                 }
@@ -261,5 +260,5 @@ private val CustomRequestHeadersPlugin =
 
 internal class CustomRequestHeadersPluginConfig {
     lateinit var headersProvider: CustomRequestHeaderProvider
-//    lateinit var logging: Logging
+    var logging: Logging? = null
 }

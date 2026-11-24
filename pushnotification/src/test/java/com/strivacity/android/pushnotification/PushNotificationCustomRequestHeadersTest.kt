@@ -1,6 +1,7 @@
 package com.strivacity.android.pushnotification
 
 import com.strivacity.android.pushnotification.fakes.FakePushNotificationStorage
+import com.strivacity.android.pushnotification.fakes.RecordingLogging
 import com.strivacity.android.pushnotification.model.ChallengeResolution
 import com.strivacity.android.pushnotification.model.DeviceTokenType
 import com.strivacity.android.pushnotification.model.EnrollmentGrant
@@ -130,8 +131,16 @@ class PushNotificationCustomRequestHeadersTest {
             sdk(provider(), withEmptyProvider).updateToken()
 
             assertEquals(
-                withoutProvider.single().headers.entries().map { it.key to it.value },
-                withEmptyProvider.single().headers.entries().map { it.key to it.value },
+                withoutProvider
+                    .single()
+                    .headers
+                    .entries()
+                    .map { it.key to it.value },
+                withEmptyProvider
+                    .single()
+                    .headers
+                    .entries()
+                    .map { it.key to it.value },
             )
         }
 
@@ -208,7 +217,13 @@ class PushNotificationCustomRequestHeadersTest {
 
             sdk.updateToken()
 
-            assertEquals("application/jwt", requests.single().body.contentType.toString())
+            assertEquals(
+                "application/jwt",
+                requests
+                    .single()
+                    .body.contentType
+                    .toString(),
+            )
         }
 
     @Test
@@ -226,11 +241,51 @@ class PushNotificationCustomRequestHeadersTest {
     fun `a non-conflicting header is still sent next to a dropped one`() =
         runTest {
             val requests = mutableListOf<HttpRequestData>()
-            val sdk = sdk(provider(HttpHeaders.Authorization to "Bearer custom-token", "x-test" to "v"), requests, enrolled = false)
+            val sdk =
+                sdk(
+                    provider(HttpHeaders.Authorization to "Bearer custom-token", "x-test" to "v"),
+                    requests,
+                    enrolled = false,
+                )
 
             sdk.enroll()
 
             assertEquals("v", requests.single().headers["x-test"])
+        }
+
+    @Test
+    fun `a dropped custom header is logged by name`() =
+        runTest {
+            val logging = RecordingLogging()
+            val sdk =
+                sdk(provider(HttpHeaders.Authorization to "Bearer custom-token"), enrolled = false, logging = logging)
+
+            sdk.enroll()
+
+            assertTrue(logging.lines.contains("WARN Dropped header: ${HttpHeaders.Authorization}"))
+        }
+
+    @Test
+    fun `the value of a dropped custom header is not logged`() =
+        runTest {
+            val logging = RecordingLogging()
+            val sdk =
+                sdk(provider(HttpHeaders.Authorization to "Bearer custom-token"), enrolled = false, logging = logging)
+
+            sdk.enroll()
+
+            assertTrue(logging.lines.none { it.contains("custom-token") })
+        }
+
+    @Test
+    fun `a custom header that is sent is not logged`() =
+        runTest {
+            val logging = RecordingLogging()
+            val sdk = sdk(provider("x-test" to "secret-value"), logging = logging)
+
+            sdk.updateToken()
+
+            assertTrue(logging.lines.none { it.contains("x-test") || it.contains("secret-value") })
         }
 
     @Test
@@ -319,8 +374,11 @@ class PushNotificationCustomRequestHeadersTest {
         val storage = FakePushNotificationStorage()
 
         PushNotification(storage)
-        PushNotification(storage, NetworkConfiguration())
-        PushNotification(storage, NetworkConfiguration(CustomRequestHeaderProvider { _, _, _ -> emptyMap() }))
+        PushNotification(storage, networkConfiguration = NetworkConfiguration())
+        PushNotification(
+            storage,
+            networkConfiguration = NetworkConfiguration(CustomRequestHeaderProvider { _, _, _ -> emptyMap() }),
+        )
     }
 
     // --- helpers ---
@@ -339,30 +397,30 @@ class PushNotificationCustomRequestHeadersTest {
         headers.toMap()
     }
 
+    @Suppress("LongParameterList")
     private suspend fun sdk(
         provider: CustomRequestHeaderProvider?,
         requests: MutableList<HttpRequestData> = mutableListOf(),
         enrolled: Boolean = true,
         storage: FakePushNotificationStorage = FakePushNotificationStorage(),
         failIfReached: Boolean = false,
+        logging: Logging? = null,
     ): PushNotification {
         if (enrolled) storage.createEnrollment(issuer, accountId, userName = null, deviceName = null)
-        return createTestPushNotificationSdk(storage, NetworkConfiguration(provider)) { request ->
+        return createTestPushNotificationSdk(storage, logging, NetworkConfiguration(provider)) { request ->
             if (failIfReached) return@createTestPushNotificationSdk failIfCalled()
             requests.add(request)
             if (request.method == HttpMethod.Get) respondJson(approveDenyResponseBody()) else respondSuccess()
         }
     }
 
-    private suspend fun PushNotification.enroll() = enrollDevice(grant, "token-abc", DeviceTokenType.FCM_TOKEN, "device")
+    private suspend fun PushNotification.enroll() =
+        enrollDevice(grant, "token-abc", DeviceTokenType.FCM_TOKEN, "device")
 
     private suspend fun PushNotification.unenroll() = unenrollDevice(issuer, accountId)
 
     private suspend fun PushNotification.fetchChallenge(id: String = challengeId) =
         handleMessage(envelopeMessageData(issuer, accountId, id))
-
-    private suspend fun PushNotification.resolve() =
-        resolveChallenge(ChallengeResolution(challengeId, "challenge-value", issuer, accountId, "approve"))
 
     private suspend fun PushNotification.updateToken() =
         updateDeviceToken(issuer, accountId, "token-abc", DeviceTokenType.FCM_TOKEN)
