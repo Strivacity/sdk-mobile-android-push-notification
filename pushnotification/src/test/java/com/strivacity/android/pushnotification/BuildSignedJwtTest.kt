@@ -104,7 +104,7 @@ class BuildSignedJwtTest {
             val keyPair = ecKeyPair()
             val jwt = buildSignedJwt("key-1", "ES256", """{"a":"b"}""") { signWith(keyPair, it) }
             val (header, _, signature) = jwt.split(".")
-            val tampered = "$header.${Base64Url.encode("""{"a":"evil"}""")}.$signature"
+            val tampered = "$header.${Base64Url.encode("""{"a":"tampered"}""")}.$signature"
 
             assertFalse(JWSObject.parse(tampered).verify(ECDSAVerifier(keyPair.public as ECPublicKey)))
         }
