@@ -1,0 +1,7 @@
+pre-commit:
+  parallel: false
+  files: git ls-files # run on all git-tracked files
+  jobs:
+    - name: Linting (Spotless/ktlint + Detekt)
+      glob: "*.{kt,kts}"
+      run: ./gradlew spotlessCheck detekt --no-daemon

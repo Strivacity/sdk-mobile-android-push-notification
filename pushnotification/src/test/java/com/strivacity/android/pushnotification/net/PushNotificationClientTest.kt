@@ -40,7 +40,7 @@ class PushNotificationClientTest {
                         )
                     },
                 )
-            val maliciousChallengeId = "../other-issuer/../../evil?injected=1#frag"
+            val maliciousChallengeId = "../other-issuer/../../target?injected=1#frag"
 
             // Only the outgoing request matters here, not the parsed response.
             runCatching { client.challenge("https://issuer.example.com", maliciousChallengeId) }
@@ -48,7 +48,7 @@ class PushNotificationClientTest {
             val url = requireNotNull(capturedRequest).url
             assertEquals("issuer.example.com", url.host)
             assertEquals(
-                "/pushNotification/api/v1/actions/..%2Fother-issuer%2F..%2F..%2Fevil%3Finjected=1%23frag",
+                "/pushNotification/api/v1/actions/..%2Fother-issuer%2F..%2F..%2Ftarget%3Finjected=1%23frag",
                 url.encodedPath,
             )
             assertTrue("no query parameter should have been injected", url.parameters.isEmpty())

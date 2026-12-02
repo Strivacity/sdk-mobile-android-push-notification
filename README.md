@@ -110,6 +110,8 @@ Keep `allowSoftwareBackedKeys = true` only in debug builds or CI, never in produ
 
 **`logging`** — An optional `Logging` that receives the SDK's log messages. Without one, the SDK does not log. See [Logging](#logging).
 
+**`networkConfiguration`** — An optional `NetworkConfiguration` that customizes the SDK's HTTP requests. Without one, the SDK sends only its own headers. See [Custom Request Headers](#custom-request-headers).
+
 ### 3. Handle Enrollment
 
 Enrollment requires:
@@ -923,7 +925,7 @@ The SDK uses typed exceptions. All SDK exceptions inherit from `PushNotification
 | `ChallengeException` | `challenge_unavailable` | The push payload is not a challenge this SDK can handle, or the backend refused it or returned one this SDK can't read, or failed its resolution. |
 | `UnsupportedChallengeTypeException` | `unsupported_challenge_type` | The backend sent a challenge type not supported by this SDK version. |
 | `StorageException` | `storage_failure` | The `PushNotificationStorage` implementation returned invalid data, or key generation/signing failed, or an enrollment could not be recorded or removed locally. |
-| `NetworkException` | `network_failure` | The backend could not be reached, or the response was unreadable. |
+| `NetworkException` | `network_failure` | The backend could not be reached, or the response was unreadable, or your custom request header provider threw. |
 | `UnsupportedAlgorithmException` | `unsupported_algorithm` | The key algorithm is not in the allowlist. |
 | `InvalidIssuerException` | `invalid_issuer` | The issuer URL is malformed. |
 | `UnexpectedException` | `unexpected` | An unexpected error (for Java callers via `PushNotificationCompat`). |
@@ -989,6 +991,63 @@ A message describes an event in plain English: which operation ran and how it en
 Messages never contain tokens, keys, signatures, request or response bodies, account or issuer values, device or user names, challenge values, or the text of an exception. They can include a key identifier, a challenge identifier and an HTTP status code.
 
 **💡 Tip:** Treat the text of a message as a diagnostic aid. It can change between versions, so do not parse it.
+
+## Custom Request Headers
+
+The SDK can add headers of your choosing to the HTTP requests it makes, for example a header that your gateway or proxy requires. Headers are supplied per request, by a callback.
+
+### Add Custom Headers
+
+Pass a `NetworkConfiguration` holding a `CustomRequestHeaderProvider` to `PushNotification`. The SDK calls the provider before each request, with the request's URL and HTTP method (and its body), and sends the headers it returns along with its own:
+
+```kotlin
+import com.strivacity.android.pushnotification.net.CustomRequestHeaderProvider
+import com.strivacity.android.pushnotification.net.NetworkConfiguration
+
+val networkConfiguration = NetworkConfiguration(
+    CustomRequestHeaderProvider { url, method, _ ->
+        mapOf("X-Request-Source" to "my-app")
+    }
+)
+
+val sdk = PushNotification(
+    DefaultPushNotificationStorage(preferences, logging = logging),
+    logging,
+    networkConfiguration
+)
+```
+
+<details>
+<summary>Java</summary>
+
+```java
+import com.strivacity.android.pushnotification.net.NetworkConfiguration;
+import java.util.Collections;
+
+NetworkConfiguration networkConfiguration = new NetworkConfiguration(
+    (url, method, body) -> Collections.singletonMap("X-Request-Source", "my-app")
+);
+
+PushNotificationCompat sdk = new PushNotificationCompat(
+    new PushNotification(
+        new DefaultPushNotificationStorage(preferences, false, logging),
+        logging,
+        networkConfiguration
+    )
+);
+```
+
+</details>
+
+### How Custom Headers Are Applied
+
+- The provider is called synchronously, once for every request the SDK makes, and possibly from several threads at once. It should return quickly and must not block.
+- Headers the SDK sets itself, such as `Authorization` and `Content-Type`, are not replaced. Names are compared case-insensitively. `User-Agent` is the exception: a custom value replaces the default.
+- A header that is dropped because it conflicts is reported to `Logging` at `warn`, by name only. The value of a custom header is never logged.
+- The SDK does not validate header names or values. A header that the platform or the backend rejects fails the request.
+- If the provider throws, the call fails with a `NetworkException` carrying the provider's exception as its cause, and no request is sent. A `CancellationException` is rethrown as it is.
+
+> **Note:** The provider is asked again for every request, so it can return values that change over time, such as a short-lived token.
 
 ## Running on an Emulator
 
